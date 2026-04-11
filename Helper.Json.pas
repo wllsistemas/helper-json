@@ -48,7 +48,7 @@
 interface
 
 uses
-  System.SysUtils, System.JSON, System.Classes;
+  System.SysUtils, System.JSON, system.Classes;
 
 type
   // Tipo para conversão de string em valor tipado
@@ -86,6 +86,7 @@ type
     // --- Sub-objeto: retorna sub-builder, EndObject volta ao pai ---
     function BeginObject(const AKey: string): TJsonBuilder;
     function EndObject: TJsonBuilder;
+    function EndObjectToArray: TJsonArrayBuilder;
 
     // --- Sub-objeto via callback (autogerencia memória do sub-builder) ---
     function AddObject(const AKey: string; AProc: TJsonObjectProc): TJsonBuilder;
@@ -120,6 +121,8 @@ type
     // --- Exportação ---
     function ToJsonString: string;
     function ToPrettyString(AIndent: Integer = 2): string;
+    function AsJson: string;
+    function AsPretty(AIndent: Integer = 2): string;
     function Clone: TJSONObject;
 
     property JsonObject: TJSONObject read GetJsonObject;
@@ -172,6 +175,8 @@ type
     // --- Exportação ---
     function ToJsonString: string;
     function ToPrettyString(AIndent: Integer = 2): string;
+    function AsJson: string;
+    function AsPretty(AIndent: Integer = 2): string;
 
     property JsonArray: TJSONArray read GetJsonArray;
   end;
@@ -218,6 +223,8 @@ type
     // --- Exportação ---
     function ToJsonString: string;
     function ToPrettyString(AIndent: Integer = 2): string;
+    function AsJson: string;
+    function AsPretty(AIndent: Integer = 2): string;
 
     property Root: TJSONValue read FRoot;
   end;
@@ -406,13 +413,25 @@ begin
     Self.Free;
   end
   else if FParentArray <> nil then
-  begin
-    Result := nil; // Sinaliza uso incorreto
     raise EInvalidOperation.Create(
-      'EndObject em contexto de array: use EndObject corretamente (retorna TJsonArrayBuilder via fluxo do array).');
-  end
+      'Objeto criado dentro de array: use EndObjectToArray em vez de EndObject.')
   else
     raise EInvalidOperation.Create('EndObject chamado sem BeginObject correspondente.');
+end;
+
+function TJsonBuilder.EndObjectToArray: TJsonArrayBuilder;
+begin
+  if FParentArray <> nil then
+  begin
+    Result := FParentArray;
+    FParentArray := nil;
+    Self.Free;
+  end
+  else if FParentObject <> nil then
+    raise EInvalidOperation.Create(
+      'Objeto criado dentro de objeto: use EndObject em vez de EndObjectToArray.')
+  else
+    raise EInvalidOperation.Create('EndObjectToArray chamado sem BeginObject correspondente.');
 end;
 
 { --- Sub-objeto via callback --- }
@@ -574,6 +593,24 @@ begin
   Result := JsonPrettyPrint(FJsonObject, AIndent);
 end;
 
+function TJsonBuilder.AsJson: string;
+begin
+  try
+    Result := FJsonObject.ToJSON;
+  finally
+    Self.Free;
+  end;
+end;
+
+function TJsonBuilder.AsPretty(AIndent: Integer): string;
+begin
+  try
+    Result := JsonPrettyPrint(FJsonObject, AIndent);
+  finally
+    Self.Free;
+  end;
+end;
+
 function TJsonBuilder.Clone: TJSONObject;
 begin
   Result := TJSONObject(TJSONObject.ParseJSONValue(FJsonObject.ToJSON));
@@ -629,8 +666,8 @@ begin
     jtString:  FJsonArray.Add(AValue);
     jtInteger: FJsonArray.Add(StrToInt(AValue));
     jtInt64:   FJsonArray.Add(StrToInt64(AValue));
-    jtFloat:   FJsonArray.Add(StrToFloat(AValue));
-    jtBoolean: FJsonArray.Add(StrToBool(AValue));
+    jtFloat:   FJsonArray.AddElement(TJSONNumber.Create(StrToFloat(AValue)));
+    jtBoolean: FJsonArray.AddElement(TJSONBool.Create(StrToBool(AValue)));
   end;
   Result := Self;
 end;
@@ -655,7 +692,7 @@ end;
 
 function TJsonArrayBuilder.Add(AValue: Boolean): TJsonArrayBuilder;
 begin
-  FJsonArray.Add(AValue);
+  FJsonArray.AddElement(TJSONBool.Create(AValue));
   Result := Self;
 end;
 
@@ -778,6 +815,24 @@ end;
 function TJsonArrayBuilder.ToPrettyString(AIndent: Integer): string;
 begin
   Result := JsonPrettyPrint(FJsonArray, AIndent);
+end;
+
+function TJsonArrayBuilder.AsJson: string;
+begin
+  try
+    Result := FJsonArray.ToJSON;
+  finally
+    Self.Free;
+  end;
+end;
+
+function TJsonArrayBuilder.AsPretty(AIndent: Integer): string;
+begin
+  try
+    Result := JsonPrettyPrint(FJsonArray, AIndent);
+  finally
+    Self.Free;
+  end;
 end;
 
 { ============================================================================ }
@@ -1086,6 +1141,24 @@ end;
 function TJsonReader.ToPrettyString(AIndent: Integer): string;
 begin
   Result := JsonPrettyPrint(FRoot, AIndent);
+end;
+
+function TJsonReader.AsJson: string;
+begin
+  try
+    Result := FRoot.ToJSON;
+  finally
+    Self.Free;
+  end;
+end;
+
+function TJsonReader.AsPretty(AIndent: Integer): string;
+begin
+  try
+    Result := JsonPrettyPrint(FRoot, AIndent);
+  finally
+    Self.Free;
+  end;
 end;
 
 end.

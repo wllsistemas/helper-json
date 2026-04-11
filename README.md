@@ -4,11 +4,11 @@ Biblioteca auxiliar para manipulação de JSON em Delphi utilizando `System.JSON
 
 ## Instalação
 
-Copie o arquivo `uJsonHelper.pas` para o seu projeto e adicione ao `uses`:
+Copie o arquivo `Helper.Json.pas` para o seu projeto e adicione ao `uses`:
 
 ```pascal
 uses
-  uJsonHelper;
+  Helper.Json;
 ```
 
 ## Classes Disponíveis
@@ -156,6 +156,39 @@ begin
         end);
 
     Writeln(Json.ToPrettyString);
+  finally
+    Json.Free;
+  end;
+end;
+```
+
+### EndObjectToArray — saindo de um objeto de volta ao array pai
+
+Use `EndObjectToArray` (em vez de `EndObject`) quando o objeto foi criado dentro de um array e você quer continuar adicionando elementos ao array:
+
+```pascal
+var
+  Json: TJsonBuilder;
+begin
+  Json := TJsonBuilder.Create;
+  try
+    Json
+      .BeginArray('itens')
+        .BeginObject          // abre objeto dentro do array
+          .Add('a', 1)
+        .EndObjectToArray     // fecha objeto e volta ao array (não ao pai JSON)
+        .BeginObject
+          .Add('a', 2)
+        .EndObjectToArray
+      .EndArray;
+
+    Writeln(Json.ToPrettyString);
+    // {
+    //   "itens": [
+    //     { "a": 1 },
+    //     { "a": 2 }
+    //   ]
+    // }
   finally
     Json.Free;
   end;
@@ -802,6 +835,34 @@ begin
     Writeln('Saldo do terceiro: ', Reader.FloatAt('data.clientes[2].saldo'):0:2);
   finally
     Reader.Free;
+  end;
+end;
+```
+
+---
+
+## Aliases de Exportação
+
+Todas as três classes (`TJsonBuilder`, `TJsonArrayBuilder` e `TJsonReader`) oferecem aliases curtos além dos métodos principais:
+
+| Método longo | Alias curto |
+|---|---|
+| `ToJsonString` | `AsJson` |
+| `ToPrettyString` | `AsPretty` |
+
+```pascal
+var
+  Json: TJsonBuilder;
+begin
+  Json := TJsonBuilder.Create;
+  try
+    Json.Add('x', 1).Add('y', 2);
+
+    Writeln(Json.AsJson);        // {"x":1,"y":2}
+    Writeln(Json.AsPretty);      // formatado com 2 espaços (padrão)
+    Writeln(Json.AsPretty(4));   // formatado com 4 espaços
+  finally
+    Json.Free;
   end;
 end;
 ```
